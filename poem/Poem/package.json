@@ -65,7 +65,7 @@
     "file-loader": "^6.2.0",
     "install": "^0.13.0",
     "jest": "^29.7.0",
-    "jest-junit": "^16.0.0",
+    "jest-junit": "^17.0.0",
     "jshint": "^2.13.6",
     "postcss": "^8.4.27",
     "postcss-loader": "^8.1.1",
@@ -82,7 +82,7 @@
     "webpack": "^5.91.0",
     "webpack-bundle-tracker": "^1.8.1",
     "webpack-cli": "^4.10.0",
-    "webpack-dev-server": "^4.15.2",
+    "webpack-dev-server": "^6.1.0",
     "word-wrap": "^1.2.5",
     "yup": "^1.4.0"
   },
