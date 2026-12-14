@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.6.0] - 2026-12-14
+
+### Changed
+
+* ARGO-5973 Remove POEM SAML2 SSO
+* ARGO-5425 Refine POEM token viewer and admin handling from internal API method
+
+### Added
+
+* ARGO-5967 Basic internal POEM dashboard
+* ARGO-5558 Trigger metric imports from SuperPOEM with preexisted WEB-API metric profile
+* ARGO-5555 poem.auto.conf with separate tenant sections and options merged with core poem.conf
+* ARGO-5224 POEM backend update and frontend security improvements
+
+### Fixed
+
+* ARGO-6046 Fix daily POEM DB dumps
+* ARGO-6026 Render tokens on administration API keys page
+* ARGO-6012 Fix metric template updates, rollback, and synchronization warnings
+* ARGO-5601 Fix rest of frontend tests with proper async waits
+* ARGO-5956 Fix service-types CRUD and handle HTTP erroneous status code in frontend
+* ARGO-5931 Fix metric profile change when it not originated from POEM
+* ARGO-5065 Fix POEM backend Django tests
+
 ## [3.5.1] - 2025-07-17
 
 ### Changed
