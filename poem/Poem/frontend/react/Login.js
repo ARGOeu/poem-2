@@ -17,16 +17,16 @@ import {
 import ArgoLogo from './argologo_color.svg';
 import { Footer } from './UIElements.js';
 import { Backend } from './DataManager.js';
+import PageUnavailable from './PageUnavailable';
 
 import './Login.css';
 import { Controller, useForm } from 'react-hook-form';
 
 
 const Login = (props) => {
-  const [samlIdpString, setSamlIdpString] = useState(null);
   const [loginFailedVisible, setLoginFailedVisible] = useState(false);
   const [isTenantSchema, setIsTenantSchema] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [privacyLink, setPrivacyLink] = useState(undefined);
   const [termsLink, setTermsLink] = useState(undefined);
 
@@ -47,11 +47,7 @@ const Login = (props) => {
       setPrivacyLink(options && options.result.terms_privacy_links.privacy);
       setTermsLink(options && options.result.terms_privacy_links.terms);
 
-      if (response) {
-        setIsTenantSchema(response);
-        setSamlIdpString(options.result.saml_login_string);
-      } else
-        setIsTenantSchema(response);
+      setIsTenantSchema(response);
 
       setLoading(false);
     }
@@ -144,7 +140,6 @@ const Login = (props) => {
                   </div>
                   <FormGroup className='justify-content-center'>
                     <Button color="success" type="submit" block className='mb-2'>Login using username and password</Button>
-                    {isTenantSchema && <a className="btn btn-success btn-block" role="button" href="/saml2/login" style={{width: '100%'}}>{samlIdpString}</a>}
                   </FormGroup>
                 </Form>
               </CardBody>
@@ -159,10 +154,7 @@ const Login = (props) => {
   }
   else if (isTenantSchema === null && !loading) {
     return (
-      <React.Fragment>
-        <h1>Something went wrong</h1>
-        <p>Cannot obtain schema</p>
-      </React.Fragment>
+      <PageUnavailable error="Unable to load the application configuration." />
     )
   }
   else

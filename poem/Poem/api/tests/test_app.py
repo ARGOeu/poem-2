@@ -1,16 +1,20 @@
 import datetime
 import os
+import tempfile
 from unittest.mock import patch
 
-import pkg_resources
 from Poem.api import views_internal as views
 from Poem.api.internal_views.app import get_use_service_titles
 from Poem.poem import models as poem_models
 from Poem.poem_super_admin.models import WebAPIKey
 from Poem.users.models import CustUser
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django_tenants.test.cases import TenantTestCase
-from django_tenants.test.client import TenantRequestFactory
+from django_tenants.test.client import TenantClient, TenantRequestFactory
 from django_tenants.utils import get_public_schema_name
+from django.utils import timezone
+from importlib.metadata import version
 from rest_framework.test import force_authenticate
 
 
@@ -174,11 +178,8 @@ class GetConfigOptionsAPIViewTests(TenantTestCase):
         "Poem.api.internal_views.app.get_use_service_titles",
         return_value=True
     )
-    @patch('Poem.api.internal_views.app.saml_login_string',
-           return_value='Log in using B2ACCESS')
-    @patch('Poem.api.internal_views.app.tenant_from_request',
-           return_value='tenant')
     def test_get_config_options(self, *args):
+        self.tenant.name = 'TENANT'
         with self.settings(
             WEBAPI_METRIC='https://metric.profile.com',
             WEBAPI_AGGREGATION='https://aggregations.com',
@@ -203,23 +204,7 @@ class GetConfigOptionsAPIViewTests(TenantTestCase):
                 response.data,
                 {
                     'result': {
-                        'saml_login_string': 'Log in using B2ACCESS',
-                        'webapimetric': 'https://metric.profile.com',
-                        'webapiaggregation': 'https://aggregations.com',
-                        'webapithresholds': 'https://thresholds.com',
-                        'webapioperations': 'https://operations.com',
-                        'version': pkg_resources.get_distribution(
-                            'poem'
-                        ).version,
-                        'webapireports': {
-                            'main': 'https://reports.com',
-                            'tags': 'https://reports-tags.com',
-                            'topologygroups': 'https://topology-groups.com',
-                            'topologyendpoints': 'https://endpoints.com'
-                        },
-                        'webapiservicetypes':
-                            'https://topology-servicetypes.com',
-                        "webapidatafeeds": "https://data.feeds.com",
+                        'version': version('poem'),
                         'tenant_name': 'tenant',
                         'terms_privacy_links': {
                             'terms': 'https://terms.of.use.com',
@@ -231,8 +216,46 @@ class GetConfigOptionsAPIViewTests(TenantTestCase):
             )
 
 
+class PasswordLoginTests(TenantTestCase):
+    def setUp(self):
+        self.client = TenantClient(self.tenant)
+        self.user = CustUser.objects.create_user(
+            username='passworduser', password='test-password'
+        )
+        poem_models.UserProfile.objects.create(user=self.user)
+
+    def test_password_login_creates_active_session(self):
+        response = self.client.post('/dj-rest-auth/login/', {
+            'username': 'passworduser', 'password': 'test-password'
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.client.session['_auth_user_backend'],
+            'Poem.auth_backend.cust.backends.CustModelBackend'
+        )
+        self.assertTrue(response.cookies[settings.SESSION_COOKIE_NAME]['expires'])
+
+        response = self.client.get('/api/v2/internal/sessionactive/true')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['active'])
+        self.assertEqual(response.data['userdetails']['username'], 'passworduser')
+
+    def test_password_login_rejects_invalid_password(self):
+        response = self.client.post('/dj-rest-auth/login/', {
+            'username': 'passworduser', 'password': 'incorrect-password'
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_removed_authentication_routes_return_not_found(self):
+        for url in ('/saml2/login/', '/api/v2/internal/saml2login'):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+
 class GetSessionDetailsAPIViewTests(TenantTestCase):
     def setUp(self):
+        self.maxDiff = None
         self.tenant.name = "TENANT"
         self.tenant.save()
         self.factory = TenantRequestFactory(self.tenant)
@@ -325,9 +348,7 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                     "is_superuser": False,
                     "is_active": True,
                     "email": "",
-                    "date_joined": datetime.datetime.strftime(
-                        self.user.date_joined, "%Y-%m-%dT%H:%M:%S.%f"
-                    ),
+                    "date_joined": self.user.date_joined.astimezone().isoformat(),
                     "pk": self.user.id,
                     "groups": {
                         "aggregations": ["GROUP-aggregations"],
@@ -336,11 +357,10 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                         "reports": ["GROUP-reports"],
                         "thresholdsprofiles": ["GROUP-thresholds"]
                     },
-                    "token": "mocked_token_rw"
                 },
                 "tenantdetails": {
                     "combined": False,
-                    "tenants": {}
+                    "tenants": []
                 }
             }
         )
@@ -386,9 +406,7 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                     "is_superuser": False,
                     "is_active": True,
                     "email": "",
-                    "date_joined": datetime.datetime.strftime(
-                        self.user.date_joined, "%Y-%m-%dT%H:%M:%S.%f"
-                    ),
+                    "date_joined": self.user.date_joined.astimezone().isoformat(),
                     "pk": self.user.id,
                     "groups": {
                         "aggregations": ["GROUP-aggregations"],
@@ -397,14 +415,13 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                         "reports": ["GROUP-reports"],
                         "thresholdsprofiles": ["GROUP-thresholds"]
                     },
-                    "token": "mocked_token_rw"
                 },
                 "tenantdetails": {
                     "combined": True,
-                    "tenants": {
-                        "TENANT1": "mock_tenant1_ro_token",
-                        "TENANT2": "mock_tenant2_ro_token"
-                    }
+                    "tenants": [
+                        "TENANT1",
+                        "TENANT2"
+                    ]
                 }
             }
         )
@@ -427,9 +444,7 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                     "is_superuser": False,
                     "is_active": True,
                     "email": "",
-                    "date_joined": datetime.datetime.strftime(
-                        self.user.date_joined, "%Y-%m-%dT%H:%M:%S.%f"
-                    ),
+                    "date_joined": self.user.date_joined.astimezone().isoformat(),
                     "pk": self.user.id,
                     "groups": {
                         "aggregations": [],
@@ -438,11 +453,10 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                         "reports": [],
                         "thresholdsprofiles": []
                     },
-                    "token": "mocked_token_ro"
                 },
                 "tenantdetails": {
                     "combined": False,
-                    "tenants": {}
+                    "tenants": []
                 }
             }
         )
@@ -465,9 +479,7 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                     "is_superuser": False,
                     "is_active": True,
                     "email": "",
-                    "date_joined": datetime.datetime.strftime(
-                        self.user.date_joined, "%Y-%m-%dT%H:%M:%S.%f"
-                    ),
+                    "date_joined": self.user.date_joined.astimezone().isoformat(),
                     "pk": self.user.id,
                     "groups": {
                         "aggregations": [],
@@ -476,11 +488,10 @@ class GetSessionDetailsAPIViewTests(TenantTestCase):
                         "reports": [],
                         "thresholdsprofiles": []
                     },
-                    "token": "mocked_token_ro"
                 },
                 "tenantdetails": {
                     "combined": True,
-                    "tenants": {}
+                    "tenants": []
                 }
             }
         )
@@ -524,16 +535,12 @@ Email =
 
 [GENERAL_EGI]
 Namespace = hr.cro-ngi.EGI
-SamlLoginString = Login using EGI CHECK-IN
-SamlServiceName = ARGO POEM EGI-CheckIN
 TermsOfUse = https://ui.argo.grnet.gr/egi/termsofUse
 PrivacyPolicies = https://argo.egi.eu/egi/policies
 UseServiceTitles = False
 
 [GENERAL_EOSC]
 Namespace = hr.cro-ngi.EOSC
-SamlLoginString = Login using EGI CHECK-IN
-SamlServiceName = ARGO POEM EGI-CheckIN
 TermsOfUse = https://ui.argo.grnet.gr/eosc/termsofUse
 PrivacyPolicies = https://argo.egi.eu/eosc/policies
 UseServiceTitles = True
@@ -552,15 +559,11 @@ Email =
 
 [GENERAL_EGI]
 Namespace = hr.cro-ngi.EGI
-SamlLoginString = Login using EGI CHECK-IN
-SamlServiceName = ARGO POEM EGI-CheckIN
 TermsOfUse = https://ui.argo.grnet.gr/egi/termsofUse
 PrivacyPolicies = https://argo.egi.eu/egi/policies
 
 [GENERAL_EOSC]
 Namespace = hr.cro-ngi.EOSC
-SamlLoginString = Login using EGI CHECK-IN
-SamlServiceName = ARGO POEM EGI-CheckIN
 TermsOfUse = https://ui.argo.grnet.gr/eosc/termsofUse
 PrivacyPolicies = https://argo.egi.eu/eosc/policies
 UseServiceTitles = True
@@ -594,3 +597,61 @@ class ConfigTests(TenantTestCase):
         with self.settings(CONFIG_FILE=self.config_file_name):
             self.assertFalse(get_use_service_titles("EGI"))
             self.assertTrue(get_use_service_titles("EOSC"))
+
+    def test_merge_auto_config_allowed_hosts_from_file(self):
+        with tempfile.TemporaryDirectory() as config_dir:
+            config_file = os.path.join(config_dir, "poem.conf")
+            auto_config_file = os.path.join(config_dir, "poem.auto.conf")
+            allowed_hosts_file = os.path.join(config_dir, "allowed_hosts")
+
+            with open(config_file, "w") as f:
+                f.write(
+                    "[SECURITY]\n"
+                    "AllowedHosts = core1.example.com, core2.example.com\n"
+                )
+
+            with open(auto_config_file, "w") as f:
+                f.write("[SECURITY]\nAllowedHosts = allowed_hosts\n")
+
+            with open(allowed_hosts_file, "w") as f:
+                f.write("auto1.example.com\n\nauto2.example.com\n")
+
+            config = settings.GET_POEM_CONFIG(config_file, auto_config_file)
+
+            self.assertEqual(
+                config.get("SECURITY", "AllowedHosts"),
+                "core1.example.com, core2.example.com, "
+                "auto1.example.com, auto2.example.com"
+            )
+
+    def test_merge_auto_config_allows_missing_allowed_hosts_option(self):
+        with tempfile.TemporaryDirectory() as config_dir:
+            config_file = os.path.join(config_dir, "poem.conf")
+            auto_config_file = os.path.join(config_dir, "poem.auto.conf")
+
+            with open(config_file, "w") as f:
+                f.write("[SECURITY]\nAllowedHosts = core.example.com\n")
+
+            with open(auto_config_file, "w") as f:
+                f.write("[SECURITY]\n")
+
+            config = settings.GET_POEM_CONFIG(config_file, auto_config_file)
+
+            self.assertEqual(
+                config.get("SECURITY", "AllowedHosts"),
+                "core.example.com"
+            )
+
+    def test_merge_auto_config_allowed_hosts_rejects_outside_file(self):
+        with tempfile.TemporaryDirectory() as config_dir:
+            config_file = os.path.join(config_dir, "poem.conf")
+            auto_config_file = os.path.join(config_dir, "poem.auto.conf")
+
+            with open(config_file, "w") as f:
+                f.write("[SECURITY]\nAllowedHosts = core.example.com\n")
+
+            with open(auto_config_file, "w") as f:
+                f.write("[SECURITY]\nAllowedHosts = ../allowed_hosts\n")
+
+            with self.assertRaises(ImproperlyConfigured):
+                settings.GET_POEM_CONFIG(config_file, auto_config_file)

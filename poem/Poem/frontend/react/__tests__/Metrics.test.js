@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { CompareMetrics, ListOfMetrics, MetricChange, MetricVersionDetails } from '../Metrics';
-import { Backend, WebApi } from '../DataManager';
+import { Backend } from '../DataManager';
 import { NotificationManager } from 'react-notifications';
 import { QueryClientProvider, QueryClient, setLogger } from 'react-query';
 import  selectEvent from 'react-select-event';
@@ -391,8 +391,7 @@ const mockDeleteObject = jest.fn();
 
 jest.mock('../DataManager', () => {
   return {
-    Backend: jest.fn(),
-    WebApi: jest.fn()
+    Backend: jest.fn()
   }
 })
 
@@ -422,8 +421,6 @@ function renderListView(publicView=false) {
               type='metrics'
               isTenantSchema={ true }
               publicView={ true }
-              webapimetric='https://mock.metrics.com'
-              webapitoken='token'
             />
           </MemoryRouter>
         </QueryClientProvider>
@@ -437,8 +434,6 @@ function renderListView(publicView=false) {
             <ListOfMetrics
               type='metrics'
               isTenantSchema={ true }
-              webapimetric='https://mock.metrics.com'
-              webapitoken='token'
             />
           </MemoryRouter>
         </QueryClientProvider>
@@ -557,12 +552,8 @@ describe('Tests for metrics listview', () => {
           }
         },
         fetchResult: () => Promise.resolve(mockUserGroups),
-        isActiveSession: () => Promise.resolve(mockActiveSession)
-      }
-    })
-    WebApi.mockImplementation(() => {
-      return {
-        fetchMetricProfiles: () => Promise.resolve(mockMetricProfiles)
+        isActiveSession: () => Promise.resolve(mockActiveSession),
+        fetchWebApiMetricProfiles: () => Promise.resolve(mockMetricProfiles)
       }
     })
   })
@@ -717,13 +708,8 @@ describe('Tests for metrics listview', () => {
         },
         fetchResult: () => Promise.resolve(mockUserGroups),
         isTenantSchema: () => Promise.resolve(true),
-        isActiveSession: () => Promise.resolve(mockActiveSession)
-      }
-    })
-
-    WebApi.mockImplementation(() => {
-      return {
-        fetchMetricProfiles: () => Promise.resolve(mockMetricProfiles)
+        isActiveSession: () => Promise.resolve(mockActiveSession),
+        fetchWebApiMetricProfiles: () => Promise.resolve(mockMetricProfiles)
       }
     })
 
@@ -845,7 +831,7 @@ describe('Tests for metric change', () => {
 
     expect(screen.queryByText('ARGOTEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('ARGOTEST')).toBeInTheDocument()
+    expect(await screen.findByText('ARGOTEST')).toBeInTheDocument()
 
     expect(screen.getByRole('heading', { name: /metric configuration/i })).toBeInTheDocument()
 
@@ -967,7 +953,7 @@ describe('Tests for metric change', () => {
 
     expect(screen.queryByText('ARGOTEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('ARGOTEST')).toBeInTheDocument()
+    expect(await screen.findByText('ARGOTEST')).toBeInTheDocument()
 
     expect(screen.getByRole('heading', { name: /metric configuration/i })).toBeInTheDocument()
 
@@ -1425,7 +1411,7 @@ describe('Tests for metric change', () => {
 
     expect(screen.queryByText('EGI')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('EGI')).toBeInTheDocument()
+    expect(await screen.findByText('EGI')).toBeInTheDocument()
 
     expect(screen.getByRole("heading", { name: /metric configuration/i })).toBeInTheDocument()
 
@@ -1910,7 +1896,7 @@ describe('Tests for metric change', () => {
 
     expect(screen.queryByText('ARGOTEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('ARGOTEST')).toBeInTheDocument()
+    expect(await screen.findByText('ARGOTEST')).toBeInTheDocument()
 
     expect(screen.getByRole('heading', { name: /metric conf/i }).textContent).toBe('Metric configuration');
     expect(screen.getByRole('heading', { name: /exec/i }).textContent).toBe('probe executable');

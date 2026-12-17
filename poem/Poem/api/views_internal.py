@@ -3,15 +3,16 @@ from Poem.api.internal_views.apikey import *
 from Poem.api.internal_views.app import *
 from Poem.api.internal_views.groupelements import *
 from Poem.api.internal_views.history import *
-from Poem.api.internal_views.login import *
 from Poem.api.internal_views.metricprofiles import *
 from Poem.api.internal_views.metrics import *
 from Poem.api.internal_views.metrictemplates import *
 from Poem.api.internal_views.package import *
 from Poem.api.internal_views.probes import *
 from Poem.api.internal_views.reports import *
+from Poem.api.internal_views.servicetypes import *
 from Poem.api.internal_views.tenanthistory import *
 from Poem.api.internal_views.tenants import *
 from Poem.api.internal_views.thresholdsprofiles import *
 from Poem.api.internal_views.users import *
+from Poem.api.internal_views.webapi import *
 from Poem.api.internal_views.yumrepos import *

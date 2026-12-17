@@ -6,13 +6,91 @@ from django.core.exceptions import ImproperlyConfigured
 VENV = '/opt/poem'
 APP_PATH = os.path.abspath(os.path.split(__file__)[0])
 CONFIG_FILE = '{}/etc/poem/poem.conf'.format(VENV)
+AUTO_CONFIG_FILE = '{}/etc/poem/poem.auto.conf'.format(VENV)
 LOG_CONFIG = '{}/etc/poem/poem_logging.conf'.format(VENV)
 
-try:
+
+def _split_comma_list(value):
+    return [item.strip() for item in value.split(',') if item.strip()]
+
+
+def _read_allowed_hosts_file(auto_config_file, value):
+    allowed_hosts_file = value.strip()
+    if not allowed_hosts_file:
+        return []
+
+    config_dir = os.path.abspath(os.path.dirname(auto_config_file))
+    allowed_hosts_path = os.path.abspath(
+        os.path.join(config_dir, allowed_hosts_file)
+    )
+
+    if os.path.commonpath([config_dir, allowed_hosts_path]) != config_dir:
+        raise ImproperlyConfigured(
+            'AllowedHosts file must be inside %s' % config_dir
+        )
+
+    try:
+        with open(allowed_hosts_path, 'r') as f:
+            return [line.strip() for line in f if line.strip()]
+
+    except OSError as e:
+        raise ImproperlyConfigured(
+            'Unable to read AllowedHosts file %s' % allowed_hosts_path
+        ) from e
+
+
+def _merge_auto_config(config, auto_config_file=AUTO_CONFIG_FILE):
+    auto_config = ConfigParser()
+
+    if not auto_config.read([auto_config_file]):
+        return
+
+    for option, value in auto_config.defaults().items():
+        config['DEFAULT'][option] = value
+
+    for section in auto_config.sections():
+        if not config.has_section(section):
+            config.add_section(section)
+
+        for option, value in auto_config._sections[section].items():
+            if option == '__name__':
+                continue
+
+            if (
+                    section == 'SECURITY' and
+                    option.lower() == 'allowedhosts'
+            ):
+                allowed_hosts = []
+                if config.has_option(section, option):
+                    allowed_hosts = _split_comma_list(
+                        config.get(section, option, raw=True)
+                    )
+                allowed_hosts.extend(
+                    _read_allowed_hosts_file(auto_config_file, value)
+                )
+                config.set(section, option, ', '.join(allowed_hosts))
+
+            else:
+                config.set(section, option, value)
+
+
+def get_poem_config(config_file=None, auto_config_file=None):
+    config_file = config_file or CONFIG_FILE
+    auto_config_file = auto_config_file or AUTO_CONFIG_FILE
+
     config = ConfigParser()
 
-    if not config.read([CONFIG_FILE]):
-        raise ImproperlyConfigured('Unable to parse config file %s' % CONFIG_FILE)
+    if not config.read([config_file]):
+        raise ImproperlyConfigured('Unable to parse config file %s' % config_file)
+
+    _merge_auto_config(config, auto_config_file)
+    return config
+
+
+try:
+    config = get_poem_config()
+    GET_POEM_CONFIG = get_poem_config
+    POEM_CONFIG = config
 
     # General
     DEBUG = bool(config.getboolean('GENERAL', 'debug'))
@@ -41,8 +119,6 @@ try:
     DATABASE_ROUTERS = ('django_tenants.routers.TenantSyncRouter',)
 
     ALLOWED_HOSTS = config.get('SECURITY', 'AllowedHosts')
-    HOST_CERT = config.get('SECURITY', 'HostCert')
-    HOST_KEY = config.get('SECURITY', 'HostKey')
     SECRETKEY_PATH = config.get('SECURITY', 'SecretKeyPath')
     EMAILFROM = config.get("EMAIL", "From")
     EMAILUS = config.get("EMAIL", "Us")
@@ -85,7 +161,6 @@ if ',' in ALLOWED_HOSTS:
 else:
     ALLOWED_HOSTS = [ALLOWED_HOSTS]
 
-
 # Make this unique, and don't share it with anybody.
 try:
     SECRET_KEY = open(SECRETKEY_PATH, 'r').read()
@@ -96,7 +171,6 @@ except Exception as e:
 
 AUTHENTICATION_BACKENDS = (
     'Poem.auth_backend.cust.backends.CustModelBackend',
-    'Poem.auth_backend.saml2.backends.SAML2Backend',
 )
 
 AUTH_USER_MODEL = 'users.CustUser'
@@ -129,7 +203,6 @@ TENANT_APPS = (
     'django.contrib.staticfiles',
     'django.contrib.messages',
     'django.contrib.sessions',
-    'djangosaml2',
     'rest_framework',
     'rest_framework.authtoken',
     'rest_framework_api_key',
@@ -155,7 +228,6 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'djangosaml2.middleware.SamlSessionMiddleware'
 ]
 
 TEMPLATES = [
@@ -220,11 +292,13 @@ STATICFILES_DIRS = [os.path.join(APP_PATH, 'frontend/bundles/')]
 STATIC_URL = '/static/'
 STATIC_ROOT = '{}/usr/share/poem/static/'.format(VENV)
 
-# load SAML settings
+# Authentication and session settings
 LOGIN_REDIRECT_URL = '/ui/login'
 LOGOUT_REDIRECT_URL = '/ui/login'
-SAML_CONFIG_LOADER = 'Poem.poem.saml2.config.get_saml_config'
-SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+# Keep sessions across browser restarts and renew expiry on each request.
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_AGE = 14 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_SAMESITE = None
 SESSION_COOKIE_SECURE = True
 
@@ -243,3 +317,6 @@ TEST_RUNNER = 'xmlrunner.extra.djangotestrunner.XMLTestRunner'
 TEST_OUTPUT_FILE_NAME = 'junit-backend.xml'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+if TIME_ZONE:
+    USE_TZ = True

@@ -12,6 +12,7 @@ from Poem.tenants.models import Tenant
 from Poem.users.models import CustUser
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.utils import timezone
 from django_tenants.test.cases import TenantTestCase
 from django_tenants.test.client import TenantRequestFactory
 from django_tenants.utils import get_public_schema_name, schema_context, \
@@ -127,7 +128,7 @@ def mock_db():
         comment=probe1.comment,
         repository=probe1.repository,
         docurl=probe1.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Initial version.',
         version_user=superuser.username
     )
@@ -144,7 +145,7 @@ def mock_db():
         comment=probe1.comment,
         repository=probe1.repository,
         docurl=probe1.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Newer model.',
         version_user=superuser.username
     )
@@ -161,7 +162,7 @@ def mock_db():
         comment=probe1.comment,
         repository=probe1.repository,
         docurl=probe1.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Newest model.',
         version_user=superuser.username
     )
@@ -185,7 +186,7 @@ def mock_db():
         comment=probe2.comment,
         repository=probe2.repository,
         docurl=probe2.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Initial version.',
         version_user=superuser.username
     )
@@ -209,7 +210,7 @@ def mock_db():
         comment=probe3.comment,
         repository=probe3.repository,
         docurl=probe3.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Initial version.',
         version_user=superuser.username
     )
@@ -226,7 +227,7 @@ def mock_db():
         comment=probe3.comment,
         repository=probe3.repository,
         docurl=probe3.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Newer version.',
         version_user=superuser.username
     )
@@ -248,7 +249,7 @@ def mock_db():
         comment=probe4.comment,
         repository=probe4.repository,
         docurl=probe4.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Initial version.',
         version_user=superuser.username
     )
@@ -271,7 +272,7 @@ def mock_db():
         comment=probe5.comment,
         repository=probe5.repository,
         docurl=probe5.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Initial version.',
         version_user=superuser.username
     )
@@ -293,7 +294,7 @@ def mock_db():
         comment=probe6.comment,
         repository=probe6.repository,
         docurl=probe6.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Initial version.',
         version_user=superuser.username
     )
@@ -310,7 +311,7 @@ def mock_db():
         comment=probe6.comment,
         repository=probe6.repository,
         docurl=probe6.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Updated version.',
         version_user=superuser.username
     )
@@ -327,7 +328,7 @@ def mock_db():
         comment=probe6.comment,
         repository=probe6.repository,
         docurl=probe6.docurl,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_comment='Updated parameters.',
         version_user=superuser.username
     )
@@ -358,7 +359,7 @@ def mock_db():
         dependency=mt1.dependency,
         flags=mt1.flags,
         parameter=mt1.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -384,7 +385,7 @@ def mock_db():
         dependency=mt1.dependency,
         flags=mt1.flags,
         parameter=mt1.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment=create_comment(mt1)
     )
@@ -409,7 +410,7 @@ def mock_db():
         dependency=mt2.dependency,
         flags=mt2.flags,
         parameter=mt2.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -439,7 +440,7 @@ def mock_db():
         dependency=mt3.dependency,
         flags=mt3.flags,
         parameter=mt3.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -470,7 +471,7 @@ def mock_db():
         dependency=mt4.dependency,
         flags=mt4.flags,
         parameter=mt4.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -498,7 +499,7 @@ def mock_db():
         dependency=mt5.dependency,
         flags=mt5.flags,
         parameter=mt5.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -519,7 +520,7 @@ def mock_db():
         dependency=mt5.dependency,
         flags=mt5.flags,
         parameter=mt5.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Newer version.',
     )
@@ -549,7 +550,7 @@ def mock_db():
         dependency=mt6.dependency,
         flags=mt6.flags,
         parameter=mt6.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -580,7 +581,7 @@ def mock_db():
         dependency=mt7.dependency,
         flags=mt7.flags,
         parameter=mt7.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.',
     )
@@ -609,7 +610,7 @@ def mock_db():
         dependency=mt8.dependency,
         flags=mt8.flags,
         parameter=mt8.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Initial version.'
     )
@@ -632,7 +633,7 @@ def mock_db():
         dependency=mt8.dependency,
         flags=mt8.flags,
         parameter=mt8.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Added parameter fields "-i" and "-v". '
                         'Added attribute fields "AGORA_PASSWORD" and '
@@ -660,7 +661,7 @@ def mock_db():
         dependency=mt8.dependency,
         flags=mt8.flags,
         parameter=mt8.parameter,
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         version_user=superuser.username,
         version_comment='Deleted flags field "NOHOSTNAME". '
                         'Changed name and probekey.'
@@ -685,7 +686,7 @@ def mock_db():
         serialized_data=serialize_metric(metric1),
         object_repr="test.AMS-Check",
         content_type=ContentType.objects.get_for_model(metric1),
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         comment="Initial version.",
         user=tenant_superuser.username
     )
@@ -701,7 +702,7 @@ def mock_db():
         object_repr=metric2.__str__(),
         serialized_data=serialize_metric(metric2, tags=[tag4]),
         content_type=ContentType.objects.get_for_model(metric2),
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         comment='Initial version.',
         user=tenant_superuser.username
     )
@@ -718,7 +719,7 @@ def mock_db():
         object_repr=metric3.__str__(),
         serialized_data=serialize_metric(metric3, tags=[tag1, tag3, tag4]),
         content_type=ContentType.objects.get_for_model(metric3),
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         comment='Initial version.',
         user=tenant_superuser.username
     )
@@ -735,7 +736,7 @@ def mock_db():
         object_repr=metric4.__str__(),
         serialized_data=serialize_metric(metric4),
         content_type=ContentType.objects.get_for_model(metric4),
-        date_created=datetime.datetime.now(),
+        date_created=timezone.now(),
         comment='Initial version.',
         user=tenant_superuser.username
     )
@@ -834,7 +835,7 @@ class ListMetricTemplatesAPIViewGETTests(TenantTestCase):
                 serialized_data=serialize_metric(metric1),
                 object_repr=self.metrictemplate2.name,
                 content_type=ContentType.objects.get_for_model(metric1),
-                date_created=datetime.datetime.now(),
+                date_created=timezone.now(),
                 comment="Initial version.",
                 user=superuser1.username
             )
@@ -851,7 +852,7 @@ class ListMetricTemplatesAPIViewGETTests(TenantTestCase):
                 serialized_data=serialize_metric(metric2),
                 object_repr=self.metrictemplate4.name,
                 content_type=ContentType.objects.get_for_model(metric2),
-                date_created=datetime.datetime.now(),
+                date_created=timezone.now(),
                 comment="Initial version.",
                 user=superuser1.username
             )
@@ -873,7 +874,7 @@ class ListMetricTemplatesAPIViewGETTests(TenantTestCase):
                 serialized_data=serialize_metric(metric3),
                 object_repr=self.metrictemplate2.name,
                 content_type=ContentType.objects.get_for_model(metric3),
-                date_created=datetime.datetime.now(),
+                date_created=timezone.now(),
                 comment="Initial version.",
                 user=superuser2.username
             )
@@ -890,7 +891,7 @@ class ListMetricTemplatesAPIViewGETTests(TenantTestCase):
                 serialized_data=serialize_metric(metric4),
                 object_repr=self.metrictemplate8.name,
                 content_type=ContentType.objects.get_for_model(metric4),
-                date_created=datetime.datetime.now(),
+                date_created=timezone.now(),
                 comment="Initial version.",
                 user=superuser2.username
             )
@@ -2655,7 +2656,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         response = self.view(request)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(
-            response.data["detail"],
+            response.data["warning"],
             "Error syncing metric tags: 400 BAD REQUEST"
         )
         mock_sync.assert_called_once()
@@ -3500,6 +3501,91 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         self.assertEqual(admin_models.MetricTemplate.objects.all().count(), 8)
 
     @patch("Poem.api.internal_views.metrictemplates.sync_tags_webapi")
+    def test_put_passive_template_to_active_stores_type_and_history(self, mock_sync):
+        template = self.metrictemplate2
+        self.assertEqual(template.mtype.name, 'Passive')
+        self.assertIsNone(template.probekey)
+        history = admin_models.MetricTemplateHistory.objects.filter(object_id=template)
+        original_history_count = history.count()
+        data = {
+            'id': template.pk,
+            'name': template.name,
+            'mtype': 'Active',
+            'probeversion': str(self.ams_probe_11),
+            'description': 'Converted to an active metric template.',
+            'parent': '',
+            'probeexecutable': 'ams-probe',
+            'tags': ['test_tag1'],
+            'config': [{'key': 'path', 'value': '/usr/libexec/ams-probe'}],
+            'attribute': [],
+            'dependency': [],
+            'parameter': [],
+            'flags': [],
+        }
+        request = self.factory.put(self.url, json.dumps(data),
+                                   content_type='application/json')
+        request.tenant = self.public_tenant
+        force_authenticate(request, user=self.superuser)
+
+        response = self.view(request)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        template.refresh_from_db()
+        self.assertEqual(template.mtype, self.template_active)
+        self.assertEqual(template.probekey, self.ams_probe_11)
+        self.assertEqual(template.description, data['description'])
+        self.assertEqual(history.count(), original_history_count + 1)
+        version = history.get(probekey=self.ams_probe_11)
+        self.assertEqual(version.mtype, self.template_active)
+        self.assertEqual(version.probekey, template.probekey)
+        self.assertEqual(version.config, template.config)
+        self.assertEqual(set(version.tags.all()), set(template.tags.all()))
+        self.assertEqual(history.get(probekey=None).mtype.name, 'Passive')
+        mock_sync.assert_called_once()
+
+    @patch("Poem.api.internal_views.metrictemplates.sync_tags_webapi")
+    def test_put_existing_probe_version_leaves_template_unchanged(self, mock_sync):
+        template = self.metrictemplate1
+        original = admin_models.MetricTemplate.objects.values().get(pk=template.pk)
+        original_tags = set(template.tags.values_list('name', flat=True))
+        history = admin_models.MetricTemplateHistory.objects.filter(object_id=template)
+        original_history = list(history.order_by('pk').values())
+        data = {
+            'id': template.pk,
+            'name': template.name,
+            'mtype': 'Active',
+            'probeversion': str(self.ams_probe_7),
+            'description': 'This failed update must not be stored.',
+            'parent': '',
+            'probeexecutable': 'ams-probe',
+            'tags': ['rollback-test-tag'],
+            'config': [{'key': 'path', 'value': '/new/probe/path'}],
+            'attribute': [],
+            'dependency': [],
+            'parameter': [],
+            'flags': [],
+        }
+        request = self.factory.put(self.url, json.dumps(data),
+                                   content_type='application/json')
+        request.tenant = self.public_tenant
+        force_authenticate(request, user=self.superuser)
+
+        response = self.view(request)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            admin_models.MetricTemplate.objects.values().get(pk=template.pk),
+            original,
+        )
+        self.assertEqual(set(template.tags.values_list('name', flat=True)),
+                         original_tags)
+        self.assertEqual(list(history.order_by('pk').values()), original_history)
+        self.assertFalse(admin_models.MetricTags.objects.filter(
+            name='rollback-test-tag'
+        ).exists())
+        mock_sync.assert_not_called()
+
+    @patch("Poem.api.internal_views.metrictemplates.sync_tags_webapi")
     @patch('Poem.api.internal_views.metrictemplates.update_metrics')
     @patch('Poem.api.internal_views.metrictemplates.inline_metric_for_db')
     def test_put_metrictemplate_without_changing_probekey_sp_superuser(
@@ -3936,7 +4022,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         response = self.view(request)
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(
-            response.data["detail"],
+            response.data["warning"],
             "Error syncing metric tags: 400 BAD REQUEST"
         )
         mock_sync.assert_called_once()
@@ -5152,7 +5238,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 3)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5259,7 +5345,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5355,7 +5441,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5451,7 +5537,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5549,7 +5635,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         new_tag = admin_models.MetricTags.objects.get(name='new_tag')
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 3)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5668,7 +5754,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         )
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5774,7 +5860,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         )
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5880,7 +5966,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         )
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -5972,7 +6058,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 3)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -6079,7 +6165,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -6272,7 +6358,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):
@@ -6368,7 +6454,7 @@ class ListMetricTemplatesAPIViewTests(TenantTestCase):
         mt = admin_models.MetricTemplate.objects.get(id=self.metrictemplate1.id)
         versions = admin_models.MetricTemplateHistory.objects.filter(
             object_id=mt
-        )
+        ).order_by("-date_created")
         self.assertEqual(versions.count(), 2)
         comment_set = set()
         for item in json.loads(versions[0].version_comment):

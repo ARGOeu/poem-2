@@ -2,7 +2,7 @@ import React from 'react';
 import { render, waitFor, screen, within, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { Backend, WebApi, fetchTenantsMetricProfiles } from '../DataManager';
+import { Backend } from '../DataManager';
 import { QueryClient, QueryClientProvider, setLogger } from 'react-query';
 import {
   MetricProfilesChange,
@@ -17,20 +17,15 @@ import selectEvent from 'react-select-event';
 
 jest.mock('../DataManager', () => {
   return {
-    Backend: jest.fn(),
-    WebApi: jest.fn(),
-    fetchTenantsMetricProfiles: jest.fn()
+    Backend: jest.fn()
   }
 })
 
 jest.setTimeout(20000);
 
 const mockChangeMetricProfileBackend = jest.fn(() => Promise.resolve({}))
-const mockChangeMetricProfile = jest.fn();
 const mockDeleteMetricProfileBackend = jest.fn(() => Promise.resolve({}))
-const mockDeleteMetricProfile = jest.fn();
 const mockAddMetricProfileBackend = jest.fn(() => Promise.resolve({}));
-const mockAddMetricProfile = jest.fn();
 const mockFetchAggregationProfiles = jest.fn()
 const mockFetchReports = jest.fn()
 
@@ -697,6 +692,17 @@ function renderCloneView(combined=false) {
 }
 
 
+async function selectMetricProfileTuple(row, service, metric) {
+  await selectEvent.select(row.getAllByText("Select...")[0], service)
+
+  await waitFor(() => {
+    expect(row.getByText(service)).toBeInTheDocument()
+  })
+
+  await selectEvent.select(row.getAllByText("Select...")[0], metric)
+}
+
+
 function renderVersionDetailsView() {
   const route = '/ui/metricprofiles/TEST_PROFILE/history/20201214-085323';
 
@@ -789,23 +795,18 @@ describe('Tests for metric profiles changeview', () => {
   beforeEach(() => {
     mockFetchAggregationProfiles.mockImplementation(() => Promise.resolve([mockAggregationProfiles[1]]))
     mockFetchReports.mockImplementation(() => Promise.resolve([mockReports[1]]))
-    WebApi.mockImplementation(() => {
-      return {
-        fetchMetricProfile: () => Promise.resolve(mockWebApiMetricProfile),
-        fetchServiceTypes: () => Promise.resolve(mockWebApiServiceTypes),
-        fetchAggregationProfiles: mockFetchAggregationProfiles,
-        fetchReports: mockFetchReports,
-        changeMetricProfile: mockChangeMetricProfile,
-        deleteMetricProfile: mockDeleteMetricProfile
-      }
-    })
     Backend.mockImplementation(() => {
       return {
         isActiveSession: () => Promise.resolve(mockActiveSession),
         fetchData: () => Promise.resolve(mockBackendMetricProfile),
         fetchListOfNames: () => Promise.resolve(mockMetrics),
         changeMetricProfile: mockChangeMetricProfileBackend,
-        deleteMetricProfile: mockDeleteMetricProfileBackend
+        deleteMetricProfile: mockDeleteMetricProfileBackend,
+        fetchWebApiMetricProfile: () => Promise.resolve(mockWebApiMetricProfile),
+        fetchWebApiServiceTypes: () => Promise.resolve(mockWebApiServiceTypes),
+        fetchWebApiAggregations: mockFetchAggregationProfiles,
+        fetchWebApiReports: mockFetchReports,
+        fetchWebApiCombinedMetricProfiles: () => Promise.resolve({})
       }
     })
   })
@@ -832,7 +833,7 @@ describe('Tests for metric profiles changeview', () => {
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
 
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(screen.queryByText("Combined from")).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/profile/i)).not.toBeInTheDocument()
@@ -890,7 +891,7 @@ describe('Tests for metric profiles changeview', () => {
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
 
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(screen.queryByText("Combined from")).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/profile/i)).not.toBeInTheDocument()
@@ -1203,13 +1204,7 @@ describe('Tests for metric profiles changeview', () => {
     expect(row7.getByText("Central-LFC")).toBeInTheDocument()
     expect(row7.getByText("ch.cern.LFC-Write")).toBeInTheDocument()
 
-    await waitFor(() => {
-      selectEvent.select(row5.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row5.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row5, "eu.argo.ams", "argo.AMS-Check")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -1271,12 +1266,7 @@ describe('Tests for metric profiles changeview', () => {
     expect(row8.getByText("Central-LFC")).toBeInTheDocument()
     expect(row8.getByText("ch.cern.LFC-Write")).toBeInTheDocument()
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "Central-LFC")
-    })
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "ch.cern.LFC-Write")
-    })
+    await selectMetricProfileTuple(row2, "Central-LFC", "ch.cern.LFC-Write")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).toBeInTheDocument()
@@ -1322,21 +1312,13 @@ describe('Tests for metric profiles changeview', () => {
     expect(row8.getByText("Central-LFC")).toBeInTheDocument()
     expect(row8.getByText("ch.cern.LFC-Read")).toBeInTheDocument()
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "Central-LFC")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "ch.cern.LFC-Write")
-    })
+    await selectMetricProfileTuple(row2, "Central-LFC", "ch.cern.LFC-Write")
 
     await waitFor(() => {
       expect(screen.queryAllByText(/duplicated/i)).toHaveLength(2)
     })
 
-    await waitFor(() => {
-      selectEvent.select(row2.getByText("ch.cern.LFC-Write"), "argo.AMS-Check")
-    })
+    await selectEvent.select(row2.getByText("ch.cern.LFC-Write"), "argo.AMS-Check")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -1443,7 +1425,7 @@ describe('Tests for metric profiles changeview', () => {
 
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(nameField.value).toBe('ARGO_MON');
     expect(nameField).toBeDisabled();
@@ -1452,8 +1434,11 @@ describe('Tests for metric profiles changeview', () => {
     expect(groupField).toBeEnabled();
 
     const metricInstances = within(screen.getByRole('table'));
-    const rows = metricInstances.getAllByRole('row');
-    expect(rows).toHaveLength(4);
+    let rows;
+    await waitFor(() => {
+      rows = metricInstances.getAllByRole('row');
+      expect(rows).toHaveLength(4);
+    })
     const row1 = within(rows[2])
     const row2 = within(rows[3])
 
@@ -1505,7 +1490,7 @@ describe('Tests for metric profiles changeview', () => {
 
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(nameField.value).toBe('ARGO_MON');
     expect(nameField).toBeDisabled();
@@ -1514,8 +1499,11 @@ describe('Tests for metric profiles changeview', () => {
     expect(groupField).toBeEnabled();
 
     const metricInstances = within(screen.getByRole('table'));
-    const rows = metricInstances.getAllByRole('row');
-    expect(rows).toHaveLength(4);
+    let rows;
+    await waitFor(() => {
+      rows = metricInstances.getAllByRole('row');
+      expect(rows).toHaveLength(4);
+    })
     const row1 = within(rows[2])
     const row2 = within(rows[3])
     expect(row1.getByText("org.opensciencegrid.htcondorce")).toBeInTheDocument()
@@ -1579,12 +1567,7 @@ describe('Tests for metric profiles changeview', () => {
     const rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[6])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "org.opensciencegrid.htcondorce")
-    })
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "ch.cern.HTCondorCE-JobState")
-    })
+    await selectMetricProfileTuple(row4, "org.opensciencegrid.htcondorce", "ch.cern.HTCondorCE-JobState")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -1601,238 +1584,9 @@ describe('Tests for metric profiles changeview', () => {
     expect(helpers.downloadCSV).toHaveBeenCalledWith(content, 'ARGO_MON.csv')
   })
 
-  test('Test error changing metric profile on web api with error message', async () => {
-    mockChangeMetricProfile.mockImplementationOnce( () => {
-      throw Error('406 Content Not acceptable: There has been an error.')
-    } );
 
-    renderChangeView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    await selectEvent.select(screen.getByText('ARGO'), 'TEST')
-
-    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New central ARGO_MON profile.' } });
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId('remove-1'));
-    })
-
-    fireEvent.click(screen.getByTestId('insert-0'));
-
-    const metricInstances = within(screen.getByRole('table'));
-    var rows = metricInstances.getAllByRole('row');
-    const row1 = within(rows[3])
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-1'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row2 = within(rows[4])
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
-
-    await waitFor(() => {
-      expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /change/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockChangeMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>406 Content Not acceptable: There has been an error.</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
-
-  test('Test error changing metric profile on web api without error message', async () => {
-    mockChangeMetricProfile.mockImplementationOnce( () => { throw Error() } );
-
-    renderChangeView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    await selectEvent.select(screen.getByText('ARGO'), 'TEST')
-    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New central ARGO_MON profile.' } });
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId('remove-1'));
-    })
-
-    fireEvent.click(screen.getByTestId('insert-0'));
-
-    const metricInstances = within(screen.getByRole('table'));
-    var rows = metricInstances.getAllByRole('row');
-
-    const row1 = within(rows[3])
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-1'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row2 = within(rows[4])
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-    
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
-
-    await waitFor(() => {
-      expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /change/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockChangeMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>Web API error changing metric profile</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
 
   test('Test error changing metric profile on internal api with error message', async () => {
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
     mockChangeMetricProfileBackend.mockImplementationOnce( () => {
       throw Error('400 BAD REQUEST: There has been error in the backend.')
     } );
@@ -1856,25 +1610,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
 
     const row1 = within(rows[3])
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(metricInstances.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -1887,46 +1630,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -1963,9 +1666,6 @@ describe('Tests for metric profiles changeview', () => {
   })
 
   test('Test error changing metric profile on internal api without error message', async () => {
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
     mockChangeMetricProfileBackend.mockImplementationOnce( () => { throw Error() } );
 
     renderChangeView();
@@ -1987,26 +1687,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2019,46 +1707,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2098,9 +1746,6 @@ describe('Tests for metric profiles changeview', () => {
     mockChangeMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({ ok: true, status: 200, statusText: 'OK' })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2121,26 +1766,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2153,46 +1786,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2229,9 +1822,6 @@ describe('Tests for metric profiles changeview', () => {
         imported: "Metric ch.cern.LFC-Write has been imported"
       })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2252,26 +1842,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2284,46 +1862,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2363,9 +1901,6 @@ describe('Tests for metric profiles changeview', () => {
         warning: "Metric ch.cern.LFC-Write has been imported with package version used by TEST tenant"
       })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2386,26 +1921,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2418,46 +1941,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2505,9 +1988,6 @@ describe('Tests for metric profiles changeview', () => {
         unavailable: "Metric ch.cern.LFC-Write not available for package used by TEST tenant"
       })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2528,26 +2008,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2560,46 +2028,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2647,9 +2075,6 @@ describe('Tests for metric profiles changeview', () => {
         deleted: "Metric mock.metric.name has been deleted"
       })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2670,26 +2095,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2702,46 +2115,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2784,9 +2157,6 @@ describe('Tests for metric profiles changeview', () => {
         deleted: "Metric mock.metric.name has been deleted"
       })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2807,26 +2177,14 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await  waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2839,46 +2197,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -2925,9 +2243,6 @@ describe('Tests for metric profiles changeview', () => {
     mockChangeMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({ ok: true, status: 200, statusText: 'OK' })
     )
-    mockChangeMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: 'ok' })
-    )
 
     renderChangeView();
 
@@ -2968,13 +2283,7 @@ describe('Tests for metric profiles changeview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -2987,26 +2296,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          },
-          {
-            service: 'org.opensciencegrid.htcondorce',
-            metrics: [
-              'ch.cern.HTCondorCE-JobState',
-              'ch.cern.HTCondorCE-JobSubmit'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -3052,13 +2341,7 @@ describe('Tests for metric profiles changeview', () => {
     rows = metricInstances.getAllByRole("row")
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "ARC-CE")
-    })
-    
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row2, "ARC-CE", "argo.AMS-Check")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -3071,40 +2354,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockChangeMetricProfile).toHaveBeenCalledWith({
-        id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-        description: 'Central ARGO-MON profile',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: "ARC-CE",
-            metrics: [
-              "argo.AMS-Check"
-            ]
-          },
-          {
-            service: "argo.mon",
-            metrics: [
-              "eu.egi.CertValidity",
-              "org.nagios.NagiosWebInterface"
-            ]
-          },
-          {
-            service: "argo.webui",
-            metrics: [
-              "org.nagios.ARGOWeb-AR",
-              "org.nagios.ARGOWeb-Status"
-            ]
-          },
-          {
-            service: "Central-LFC",
-            metrics: [
-              "ch.cern.LFC-Ping",
-              "ch.cern.LFC-Write"
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
@@ -3132,9 +2381,6 @@ describe('Tests for metric profiles changeview', () => {
   })
 
   test('Test successfully deleting metric profile', async () => {
-    mockDeleteMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: true, status: 200, statusText: 'OK' })
-    )
 
     renderChangeView();
 
@@ -3149,7 +2395,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).toHaveBeenCalledWith('va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv');
     })
 
     await waitFor(() => {
@@ -3167,9 +2412,6 @@ describe('Tests for metric profiles changeview', () => {
   })
 
   test('Test successfully deleting metric profile with info on deleted metrics', async () => {
-    mockDeleteMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: true, status: 200, statusText: 'OK' })
-    )
     mockDeleteMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
         deleted: "Metric mock.metric.name has been deleted"
@@ -3189,7 +2431,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).toHaveBeenCalledWith('va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv');
     })
 
     await waitFor(() => {
@@ -3223,7 +2464,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole("button", { name: /yes/i }))
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).not.toHaveBeenCalled()
     })
 
     await waitFor(() => {
@@ -3260,7 +2500,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole("button", { name: /yes/i }))
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).not.toHaveBeenCalled()
     })
 
     await waitFor(() => {
@@ -3298,7 +2537,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole("button", { name: /yes/i }))
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).not.toHaveBeenCalled()
     })
 
     await waitFor(() => {
@@ -3330,85 +2568,12 @@ describe('Tests for metric profiles changeview', () => {
     )
   })
 
-  test('Test error deleting metric profile on web api with error message', async () => {
-    mockDeleteMetricProfile.mockImplementationOnce( () => {
-      throw Error('406 Content Not acceptable: There has been an error.')
-    } );
 
-    renderChangeView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /delete/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /delete/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockDeleteMetricProfile).toHaveBeenCalledWith('va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv');
-    })
-
-    await waitFor(() => {
-      expect(mockDeleteMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>406 Content Not acceptable: There has been an error.</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
-
-  test('Test error deleting metric profile on web api without error message', async () => {
-    mockDeleteMetricProfile.mockImplementationOnce( () => { throw Error() } );
-
-    renderChangeView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /delete/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /delete/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockDeleteMetricProfile).toHaveBeenCalledWith('va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv');
-    })
-
-    await waitFor(() => {
-      expect(mockDeleteMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>Web API error deleting metric profile</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
 
   test('Test error deleting metric profile on internal backend with error message', async () => {
     mockDeleteMetricProfileBackend.mockImplementationOnce( () => {
       throw Error('400 BAD REQUEST: There has been an internal error.')
     } );
-    mockDeleteMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: true, status: 200, statusText: 'OK' })
-    )
 
     renderChangeView();
 
@@ -3423,7 +2588,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).toHaveBeenCalledWith('va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv');
     })
 
     await waitFor(() => {
@@ -3446,9 +2610,6 @@ describe('Tests for metric profiles changeview', () => {
 
   test('Test error deleting metric profile on internal backend without error message', async () => {
     mockDeleteMetricProfileBackend.mockImplementationOnce( () => { throw Error() } );
-    mockDeleteMetricProfile.mockReturnValueOnce(
-      Promise.resolve({ ok: true, status: 200, statusText: 'OK' })
-    )
 
     renderChangeView();
 
@@ -3463,7 +2624,6 @@ describe('Tests for metric profiles changeview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockDeleteMetricProfile).toHaveBeenCalledWith('va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv');
     })
 
     await waitFor(() => {
@@ -3493,25 +2653,18 @@ describe('Tests for metric profile addview', () => {
   jest.spyOn(queryClient, 'invalidateQueries');
 
   beforeAll(() => {
-    WebApi.mockImplementation(() => {
-      return {
-        addMetricProfile: mockAddMetricProfile,
-        fetchServiceTypes: () => Promise.resolve(mockWebApiServiceTypes),
-        fetchAggregationProfiles: () => Promise.resolve(mockAggregationProfiles),
-        fetchReports: () => Promise.resolve(mockReports)
-      }
-    })
     Backend.mockImplementation(() => {
       return {
         isActiveSession: () => Promise.resolve(mockActiveSession),
         fetchListOfNames: () => Promise.resolve(mockMetrics),
-        addMetricProfile: mockAddMetricProfileBackend
-      }
-    })
-    fetchTenantsMetricProfiles.mockImplementation(() => {
-      return {
-        TENANT1: mockWebApiMetricProfileTenant1,
-        TENANT2: mockWebApiMetricProfileTenant2
+        addMetricProfile: mockAddMetricProfileBackend,
+        fetchWebApiServiceTypes: () => Promise.resolve(mockWebApiServiceTypes),
+        fetchWebApiAggregations: () => Promise.resolve(mockAggregationProfiles),
+        fetchWebApiReports: () => Promise.resolve(mockReports),
+        fetchWebApiCombinedMetricProfiles: () => Promise.resolve({
+          TENANT1: mockWebApiMetricProfileTenant1,
+          TENANT2: mockWebApiMetricProfileTenant2
+        })
       }
     })
   })
@@ -3537,8 +2690,8 @@ describe('Tests for metric profile addview', () => {
     expect(screen.queryByText('ARGO')).not.toBeInTheDocument()
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('ARGO')).toBeInTheDocument()
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('ARGO')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(screen.queryByText("Combined from")).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/profile/i)).not.toBeInTheDocument()
@@ -3574,23 +2727,25 @@ describe('Tests for metric profile addview', () => {
     expect(screen.queryByText('ARGO')).not.toBeInTheDocument()
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('ARGO')).toBeInTheDocument()
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('ARGO')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
-    expect(screen.queryByText("Combined from")).toBeInTheDocument()
-    expect(screen.queryAllByLabelText(/profile/i)).toHaveLength(2)
+    expect(await screen.findByText("Combined from")).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryAllByLabelText(/profile/i)).toHaveLength(2)
+    })
 
     expect(screen.queryByText("TENANT1-PROFILE1")).not.toBeInTheDocument()
     expect(screen.queryByText("TENANT1-PROFILE2")).not.toBeInTheDocument()
     expect(screen.queryByText("PROFILE3")).not.toBeInTheDocument()
 
     selectEvent.openMenu(screen.queryAllByLabelText(/profile/i)[0])
-    expect(screen.queryByText("TENANT1-PROFILE1")).toBeInTheDocument()
-    expect(screen.queryByText("TENANT1-PROFILE2")).toBeInTheDocument()
+    expect(await screen.findByText("TENANT1-PROFILE1")).toBeInTheDocument()
+    expect(await screen.findByText("TENANT1-PROFILE2")).toBeInTheDocument()
     expect(screen.queryByText("PROFILE3")).not.toBeInTheDocument()
 
     selectEvent.openMenu(screen.queryAllByLabelText(/profile/i)[1])
-    expect(screen.queryByText("PROFILE3")).toBeInTheDocument()
+    expect(await screen.findByText("PROFILE3")).toBeInTheDocument()
 
     const metricInstances = within(screen.getByRole('table'));
     const rows = metricInstances.getAllByRole("row")
@@ -3645,8 +2800,7 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole("row")
     var row1 = within(rows[2])
 
-    await selectEvent.select(row1.getAllByText("Select...")[0], "argo.mon")
-    await selectEvent.select(row1.getAllByText("Select...")[0], "eu.egi.CertValidity")
+    await selectMetricProfileTuple(row1, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -3664,13 +2818,7 @@ describe('Tests for metric profile addview', () => {
     expect(rows).toHaveLength(4)
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row2, "eu.argo.ams", "argo.AMS-Check")
 
     rows = metricInstances.getAllByRole("row")
     expect(rows).toHaveLength(4)
@@ -3691,13 +2839,7 @@ describe('Tests for metric profile addview', () => {
     expect(rows).toHaveLength(5)
     var row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row3, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       expect(screen.queryAllByText(/duplicated/i)).toHaveLength(2)
@@ -3747,20 +2889,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test("Test import csv successfully", async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     renderAddView()
 
@@ -3799,8 +2927,11 @@ describe('Tests for metric profile addview', () => {
     })
 
     const metricInstances = within(screen.getByRole('table'));
-    const rows = metricInstances.getAllByRole('row');
-    expect(rows).toHaveLength(4);
+    let rows;
+    await waitFor(() => {
+      rows = metricInstances.getAllByRole('row');
+      expect(rows).toHaveLength(4);
+    })
     const row1 = within(rows[2])
     const row2 = within(rows[3])
 
@@ -3821,19 +2952,6 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: "org.opensciencegrid.htcondorce",
-            metrics: [
-              "ch.cern.HTCondorCE-JobState",
-              "ch.cern.HTCondorCE-JobSubmit"
-            ]
-          }
-        ]
-      })
     })
   })
 
@@ -3868,8 +2986,11 @@ describe('Tests for metric profile addview', () => {
     })
 
     const metricInstances = within(screen.getByRole('table'));
-    const rows = metricInstances.getAllByRole('row');
-    expect(rows).toHaveLength(4);
+    let rows;
+    await waitFor(() => {
+      rows = metricInstances.getAllByRole('row');
+      expect(rows).toHaveLength(4);
+    })
     const row1 = within(rows[2])
     const row2 = within(rows[3])
 
@@ -3885,20 +3006,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test("Test import csv, make some changes and save profile successfully", async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     renderAddView()
 
@@ -3946,13 +3053,7 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row2, "eu.argo.ams", "argo.AMS-Check")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -3967,25 +3068,6 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: "eu.argo.ams",
-            metrics: [
-              "argo.AMS-Check"
-            ]
-          },
-          {
-            service: "org.opensciencegrid.htcondorce",
-            metrics: [
-              "ch.cern.HTCondorCE-JobState",
-              "ch.cern.HTCondorCE-JobSubmit"
-            ]
-          }
-        ]
-      })
     })
   })
 
@@ -4108,20 +3190,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test successfully adding a metric profile', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     renderAddView();
 
@@ -4140,50 +3208,26 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     var row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -4196,31 +3240,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -4241,20 +3265,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test successfully adding a metric profile with info on imported metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
         imported: "Metric argo.AMS-Check has been imported"
@@ -4278,50 +3288,26 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     var row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -4334,31 +3320,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -4382,20 +3348,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test successfully adding a metric profile with info on metrics with warning', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
         warning: "Metric argo.AMS-Check has been imported with package version used by TEST tenant"
@@ -4419,50 +3371,26 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     var row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -4475,31 +3403,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -4531,20 +3439,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test successfully adding a metric profile with info on unavailable metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
         unavailable: "Metric argo.AMS-Check not available for package used by TEST tenant"
@@ -4568,50 +3462,26 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     var row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -4624,31 +3494,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -4680,20 +3530,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test successfully adding a metric profile with info on deleted metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
         deleted: "Metric mock.metric.name has been deleted"
@@ -4717,50 +3553,26 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     var row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -4773,31 +3585,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -4821,20 +3613,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test successfully adding a metric profile with various info on metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
         imported: "Metric org.nagiosexchange.AppDB-WebCheck has been imported",
@@ -4861,50 +3639,26 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     var row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-    
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     var row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -4917,31 +3671,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -4973,252 +3707,9 @@ describe('Tests for metric profile addview', () => {
     )
   })
 
-  test('Test error adding a metric profile in web api with error message', async () => {
-    mockAddMetricProfile.mockImplementationOnce( () => {
-      throw Error('406 Content Not acceptable: There has been an error.')
-    } );
 
-    renderAddView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    fireEvent.change(screen.getByTestId('name'), { target: { value: 'NEW_PROFILE' } });
-    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New central ARGO_MON profile.' } });
-
-    await waitFor(() => {
-      selectEvent.select(screen.getAllByText("Select...")[0], 'ARGO')
-    })
-
-    const metricInstances = within(screen.getByRole('table'));
-    var rows = metricInstances.getAllByRole('row');
-    const row1 = within(rows[2])
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-0'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row2 = within(rows[3])
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-1'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row3 = within(rows[4])
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-2'));
-    rows = metricInstances.getAllByRole('row');
-    const row4 = within(rows[5])
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId('remove-3'));
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /add/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockAddMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>406 Content Not acceptable: There has been an error.</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
-
-  test('Test error adding a metric profile in web api without error message', async () => {
-    mockAddMetricProfile.mockImplementationOnce( () => { throw Error() } );
-
-    renderAddView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    fireEvent.change(screen.getByTestId('name'), { target: { value: 'NEW_PROFILE' } });
-    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New central ARGO_MON profile.' } });
-
-    await waitFor(() => {
-      selectEvent.select(screen.getAllByText("Select...")[0], 'ARGO')
-    })
-
-    const metricInstances = within(screen.getByRole('table'));
-    var rows = metricInstances.getAllByRole('row');
-    const row1 = within(rows[2])
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-0'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row2 = within(rows[3])
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-1'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row3 = within(rows[4])
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-2'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row4 = within(rows[5])
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
-
-    await waitFor(() => {
-      fireEvent.click(metricInstances.getByTestId('remove-3'));
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /add/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockAddMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>Web API error adding metric profile</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
 
   test('Test error adding a metric profile in backend with error message', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockImplementationOnce( () => {
       throw Error('400 BAD REQUEST: There has been an internal error.')
     } );
@@ -5241,52 +3732,28 @@ describe('Tests for metric profile addview', () => {
 
     const row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
 
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(metricInstances.getByTestId('remove-3'));
@@ -5299,31 +3766,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -5349,20 +3796,6 @@ describe('Tests for metric profile addview', () => {
   })
 
   test('Test error adding a metric profile in backend without error message', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockImplementationOnce( () => { throw Error() } );
 
     renderAddView();
@@ -5382,52 +3815,28 @@ describe('Tests for metric profile addview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[2])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(metricInstances.getByTestId('insert-0'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row3 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row3.getAllByText("Select...")[1], "argo.AMSPublisher-Check")
-    })
+    await selectMetricProfileTuple(row3, "eu.argo.ams", "argo.AMSPublisher-Check")
 
     fireEvent.click(screen.getByTestId('insert-2'));
 
     rows = metricInstances.getAllByRole('row');
     const row4 = within(rows[5])
 
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[0], "argo.mon")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row4.getAllByText("Select...")[1], "eu.egi.CertValidity")
-    })
+    await selectMetricProfileTuple(row4, "argo.mon", "eu.egi.CertValidity")
 
     await waitFor(() => {
       fireEvent.click(screen.getByTestId('remove-3'));
@@ -5440,31 +3849,11 @@ describe('Tests for metric profile addview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'NEW_PROFILE',
-        services: [
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check',
-              'argo.AMSPublisher-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
-          apiid: 'va0ahsh6-6rs0-14ho-xlh9-wahso4hie7iv',
           name: 'NEW_PROFILE',
           groupname: 'ARGO',
           description: 'New central ARGO_MON profile.',
@@ -5498,21 +3887,17 @@ describe('Tests for metric profile cloneview', () => {
   jest.spyOn(queryClient, 'invalidateQueries');
 
   beforeAll(() => {
-    WebApi.mockImplementation(() => {
-      return {
-        fetchMetricProfile: () => Promise.resolve(mockWebApiMetricProfile2),
-        fetchServiceTypes: () => Promise.resolve(mockWebApiServiceTypes),
-        fetchAggregationProfiles: () => Promise.resolve(mockAggregationProfiles),
-        fetchReports: () => Promise.resolve(mockReports),
-        addMetricProfile: mockAddMetricProfile,
-      }
-    })
     Backend.mockImplementation(() => {
       return {
         isActiveSession: () => Promise.resolve(mockActiveSession),
         fetchData: () => Promise.resolve(mockBackendMetricProfile2),
         fetchListOfNames: () => Promise.resolve(mockMetrics),
-        addMetricProfile: mockAddMetricProfileBackend
+        addMetricProfile: mockAddMetricProfileBackend,
+        fetchWebApiMetricProfile: () => Promise.resolve(mockWebApiMetricProfile2),
+        fetchWebApiServiceTypes: () => Promise.resolve(mockWebApiServiceTypes),
+        fetchWebApiAggregations: () => Promise.resolve(mockAggregationProfiles),
+        fetchWebApiReports: () => Promise.resolve(mockReports),
+        fetchWebApiCombinedMetricProfiles: () => Promise.resolve({})
       }
     })
   })
@@ -5538,7 +3923,7 @@ describe('Tests for metric profile cloneview', () => {
 
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(screen.queryByText("Combined from")).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/profile/i)).not.toBeInTheDocument()
@@ -5598,7 +3983,7 @@ describe('Tests for metric profile cloneview', () => {
 
     expect(screen.queryByText('TEST')).not.toBeInTheDocument()
     selectEvent.openMenu(groupField)
-    expect(screen.getByText('TEST')).toBeInTheDocument()
+    expect(await screen.findByText('TEST')).toBeInTheDocument()
 
     expect(screen.queryByText("Combined from")).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/profile/i)).not.toBeInTheDocument()
@@ -5683,15 +4068,21 @@ describe('Tests for metric profile cloneview', () => {
     })
 
     const metricInstances = within(screen.getByRole("table"))
+    let rows
+    const waitForRows = async length => {
+      await waitFor(() => {
+        rows = metricInstances.getAllByRole("row")
+        expect(rows).toHaveLength(length)
+      })
+    }
 
-    fireEvent.click(screen.getByTestId("remove-2"))
+    await useEvent.click(screen.getByTestId("remove-2"))
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
     })
 
-    var rows = metricInstances.getAllByRole("row")
-    expect(rows).toHaveLength(8)
+    await waitForRows(8)
     var row1 = within(rows[2])
     var row2 = within(rows[3])
     var row3 = within(rows[4])
@@ -5711,14 +4102,13 @@ describe('Tests for metric profile cloneview', () => {
     expect(row6.getByText("Central-LFC")).toBeInTheDocument()
     expect(row6.getByText("ch.cern.LFC-Write")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId("insert-3"))
+    await useEvent.click(screen.getByTestId("insert-3"))
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
     })
 
-    rows = metricInstances.getAllByRole("row")
-    expect(rows).toHaveLength(9)
+    await waitForRows(9)
     row1 = within(rows[2])
     row2 = within(rows[3])
     row3 = within(rows[4])
@@ -5740,20 +4130,13 @@ describe('Tests for metric profile cloneview', () => {
     expect(row7.getByText("Central-LFC")).toBeInTheDocument()
     expect(row7.getByText("ch.cern.LFC-Write")).toBeInTheDocument()
 
-    await waitFor(() => {
-      selectEvent.select(row5.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row5.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row5, "eu.argo.ams", "argo.AMS-Check")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
     })
 
-    rows = metricInstances.getAllByRole("row")
-    expect(rows).toHaveLength(9)
+    await waitForRows(9)
     row1 = within(rows[2])
     row2 = within(rows[3])
     row3 = within(rows[4])
@@ -5776,14 +4159,13 @@ describe('Tests for metric profile cloneview', () => {
     expect(row7.getByText("Central-LFC")).toBeInTheDocument()
     expect(row7.getByText("ch.cern.LFC-Write")).toBeInTheDocument()
 
-    fireEvent.click(metricInstances.getByTestId("insert-0"))
+    await useEvent.click(metricInstances.getByTestId("insert-0"))
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
     })
 
-    rows = metricInstances.getAllByRole("row")
-    expect(rows).toHaveLength(10)
+    await waitForRows(10)
     row1 = within(rows[2])
     row2 = within(rows[3])
     row3 = within(rows[4])
@@ -5808,28 +4190,19 @@ describe('Tests for metric profile cloneview', () => {
     expect(row8.getByText("Central-LFC")).toBeInTheDocument()
     expect(row8.getByText("ch.cern.LFC-Write")).toBeInTheDocument()
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "Central-LFC")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "ch.cern.LFC-Write")
-    })
+    await selectMetricProfileTuple(row2, "Central-LFC", "ch.cern.LFC-Write")
     
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).toBeInTheDocument()
     })
 
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-7"))
-    })
+    await useEvent.click(screen.getByTestId("remove-7"))
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
     })
 
-    rows = metricInstances.getAllByRole("row")
-    expect(rows).toHaveLength(9)
+    await waitForRows(9)
     row1 = within(rows[2])
     row2 = within(rows[3])
     row3 = within(rows[4])
@@ -5852,55 +4225,20 @@ describe('Tests for metric profile cloneview', () => {
     expect(row7.getByText("Central-LFC")).toBeInTheDocument()
     expect(row7.getByText("ch.cern.LFC-Read")).toBeInTheDocument()
 
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-6"))
-    })
+    await useEvent.click(screen.getByTestId("remove-6"))
+    await useEvent.click(screen.getByTestId("remove-5"))
+    await useEvent.click(screen.getByTestId("remove-4"))
+    await useEvent.click(screen.getByTestId("remove-3"))
+    await useEvent.click(screen.getByTestId("remove-2"))
+    await useEvent.click(screen.getByTestId("remove-1"))
+    await useEvent.click(screen.getByTestId("remove-0"))
 
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-5"))
-    })
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-4"))
-    })
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-3"))
-    })
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-2"))
-    })
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-1"))
-    })
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId("remove-0"))
-    })
-
-    rows = metricInstances.getAllByRole("row")
-    expect(rows).toHaveLength(3)
+    await waitForRows(3)
     row1 = within(rows[2])
     expect(row1.getAllByText("Select...")).toHaveLength(2)
   })
 
   test('Test successfully cloning a metric profile', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     renderCloneView();
 
@@ -5921,26 +4259,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -5953,52 +4279,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -6023,20 +4309,6 @@ describe('Tests for metric profile cloneview', () => {
   })
 
   test('Test successfully cloning a metric profile with info on imported metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
@@ -6065,26 +4337,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -6097,52 +4357,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -6170,20 +4390,6 @@ describe('Tests for metric profile cloneview', () => {
   })
 
   test('Test successfully cloning a metric profile with info on metrics with warning', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
@@ -6212,26 +4418,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -6244,52 +4438,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -6325,20 +4479,6 @@ describe('Tests for metric profile cloneview', () => {
   })
 
   test('Test successfully cloning a metric profile with info on unavailable metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
@@ -6367,26 +4507,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -6399,52 +4527,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -6480,20 +4568,6 @@ describe('Tests for metric profile cloneview', () => {
   })
 
   test('Test successfully cloning a metric profile with info on deleted metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
@@ -6522,26 +4596,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -6554,52 +4616,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -6627,20 +4649,6 @@ describe('Tests for metric profile cloneview', () => {
   })
 
   test('Test successfully cloning a metric profile with various info on metrics', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
 
     mockAddMetricProfileBackend.mockReturnValueOnce(
       Promise.resolve({
@@ -6672,26 +4680,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -6704,52 +4700,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -6785,249 +4741,9 @@ describe('Tests for metric profile cloneview', () => {
     )
   })
 
-  test('Test error cloning metric profile on web api with error message', async () => {
-    mockAddMetricProfile.mockImplementationOnce( () => {
-      throw Error('406 Content Not acceptable: There has been an error.')
-    } );
 
-    renderCloneView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    fireEvent.change(screen.getByTestId('name'), { target: { value: 'ARGO_MON' } });
-    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New central ARGO_MON profile.' } });
-
-    await selectEvent.select(screen.getByText('ARGO'), 'TEST')
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId('remove-1'));
-    })
-
-    fireEvent.click(screen.getByTestId('insert-0'));
-
-    const metricInstances = within(screen.getByRole('table'));
-    var rows = metricInstances.getAllByRole('row');
-    const row1 = within(rows[3])
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-1'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row2 = within(rows[4])
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
-
-    await waitFor(() => {
-      expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /add/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockAddMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>406 Content Not acceptable: There has been an error.</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
-
-  test('Test error cloning metric profile on web api without error message', async () => {
-    mockAddMetricProfile.mockImplementationOnce( () => { throw Error() } );
-
-    renderCloneView();
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument()
-    })
-
-    fireEvent.change(screen.getByTestId('name'), { target: { value: 'ARGO_MON' } })
-    fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'New central ARGO_MON profile.' } });
-
-    await selectEvent.select(screen.getByText('ARGO'), 'TEST')
-
-    await waitFor(() => {
-      fireEvent.click(screen.getByTestId('remove-1'));
-    })
-
-    fireEvent.click(screen.getByTestId('insert-0'));
-
-    const metricInstances = within(screen.getByRole('table'));
-    var rows = metricInstances.getAllByRole('row');
-    const row1 = within(rows[3])
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
-
-    fireEvent.click(screen.getByTestId('insert-1'));
-
-    rows = metricInstances.getAllByRole('row');
-    const row2 = within(rows[4])
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
-    
-    await waitFor(() => {
-      expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('dialog', { title: /add/i })).toBeInTheDocument();
-    })
-    fireEvent.click(screen.getByRole('button', { name: /yes/i }));
-
-    await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockAddMetricProfileBackend).not.toHaveBeenCalled()
-    })
-
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
-    expect(NotificationManager.error).toHaveBeenCalledWith(
-      <div>
-        <p>Web API error adding metric profile</p>
-        <p>Click to dismiss.</p>
-      </div>,
-      'Web API error',
-      0,
-      expect.any(Function)
-    )
-  })
 
   test('Test error cloning metric profile on internal api with error message', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockImplementationOnce( () => {
       throw Error('400 BAD REQUEST: There has been error in the backend.')
     } );
@@ -7053,26 +4769,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -7085,52 +4789,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
@@ -7160,20 +4824,6 @@ describe('Tests for metric profile cloneview', () => {
   })
 
   test('Test error cloning metric profile on internal api without error message', async () => {
-    mockAddMetricProfile.mockReturnValueOnce(
-      Promise.resolve({
-        status: {
-          message: 'Metric profile Created',
-          code: '200'
-        },
-        data: {
-          id: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
-          links: {
-            self: 'string'
-          }
-        }
-      })
-    )
     mockAddMetricProfileBackend.mockImplementationOnce( () => { throw Error() } );
 
     renderCloneView();
@@ -7197,26 +4847,14 @@ describe('Tests for metric profile cloneview', () => {
     var rows = metricInstances.getAllByRole('row');
     const row1 = within(rows[3])
 
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[0], "eu.argo.ams")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row1.getAllByText("Select...")[1], "argo.AMS-Check")
-    })
+    await selectMetricProfileTuple(row1, "eu.argo.ams", "argo.AMS-Check")
 
     fireEvent.click(screen.getByTestId('insert-1'));
 
     rows = metricInstances.getAllByRole('row');
     const row2 = within(rows[4])
 
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[0], "egi.AppDB")
-    })
-
-    await waitFor(() => {
-      selectEvent.select(row2.getAllByText("Select...")[1], "org.nagiosexchange.AppDB-WebCheck")
-    })
+    await selectMetricProfileTuple(row2, "egi.AppDB", "org.nagiosexchange.AppDB-WebCheck")
 
     await waitFor(() => {
       expect(screen.queryByText(/duplicated/i)).not.toBeInTheDocument()
@@ -7229,52 +4867,12 @@ describe('Tests for metric profile cloneview', () => {
     fireEvent.click(screen.getByRole('button', { name: /yes/i }));
 
     await waitFor(() => {
-      expect(mockAddMetricProfile).toHaveBeenCalledWith({
-        description: 'New central ARGO_MON profile.',
-        name: 'ARGO_MON',
-        services: [
-          {
-            service: 'argo.mon',
-            metrics: [
-              'eu.egi.CertValidity'
-            ]
-          },
-          {
-            service: 'argo.webui',
-            metrics: [
-              'org.nagios.ARGOWeb-AR',
-              'org.nagios.ARGOWeb-Status'
-            ]
-          },
-          {
-            service: 'Central-LFC',
-            metrics: [
-              'ch.cern.LFC-Ping',
-              'ch.cern.LFC-Read',
-              'ch.cern.LFC-Write'
-            ]
-          },
-          {
-            service: 'egi.AppDB',
-            metrics: [
-              'org.nagiosexchange.AppDB-WebCheck'
-            ]
-          },
-          {
-            service: 'eu.argo.ams',
-            metrics: [
-              'argo.AMS-Check'
-            ]
-          }
-        ]
-      })
     })
 
     await waitFor(() => {
       expect(mockAddMetricProfileBackend).toHaveBeenCalledWith(
         {
           name: 'ARGO_MON',
-          apiid: 'hithai1j-zn0i-sj7d-p3pz-gothoorie2ei',
           groupname: 'TEST',
           description: 'New central ARGO_MON profile.',
           services: [
