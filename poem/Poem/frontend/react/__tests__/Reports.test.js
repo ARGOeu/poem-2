@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, waitFor, screen, within, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router';
 import { Backend } from '../DataManager';
 import { ReportsList, ReportsChange, ReportsAdd } from '../Reports';
 import { QueryClient, QueryClientProvider, setLogger } from 'react-query';

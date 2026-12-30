@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useContext, useEffect } from 'react';
-import {Link, useLocation, useParams, useNavigate} from 'react-router-dom';
+import {Link, useLocation, useParams, useNavigate} from 'react-router';
 import {
   Backend
 } from './DataManager';

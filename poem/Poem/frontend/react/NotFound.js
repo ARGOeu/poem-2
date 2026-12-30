@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 const NotFound = ({ homePath = '/ui/home' }) =>
   <div className="m-3 my-4 p-4 border rounded bg-light">

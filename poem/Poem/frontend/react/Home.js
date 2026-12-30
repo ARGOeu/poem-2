@@ -10,7 +10,7 @@ import {
 } from 'reactstrap';
 import { CustomCardHeader } from './Administration';
 import { Icon, ErrorComponent, ParagraphTitle } from './UIElements';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Backend } from './DataManager';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faIdBadge } from '@fortawesome/free-solid-svg-icons';

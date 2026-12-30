@@ -35,7 +35,7 @@ import {
   Input,
   FormFeedback
 } from 'reactstrap';
-import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router';
 import ArgoLogo from './argologo_color.svg';
 import EULogo from './eu.png';
 import EOSCLogo from './eosc.png';

@@ -32,7 +32,16 @@ module.exports = {
       },
       {
         test: /\.css$/,
-        use: ['style-loader','css-loader', 'postcss-loader']
+        use: [
+          'style-loader',
+          'css-loader',
+          {
+            loader: 'postcss-loader',
+            options: {
+              postcssOptions: { config: path.join(__dirname, 'postcss.config.js') }
+            }
+          }
+        ]
       },
       {
         test: /\.s[ac]ss$/,

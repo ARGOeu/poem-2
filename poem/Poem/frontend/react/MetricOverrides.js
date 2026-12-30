@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "react-query"
-import { Link, useLocation, useParams, useNavigate } from "react-router-dom"
+import { Link, useLocation, useParams, useNavigate } from "react-router"
 import { Backend } from "./DataManager"
 import { fetchUserDetails } from "./QueryFunctions"
 import {

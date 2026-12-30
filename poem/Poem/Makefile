@@ -43,7 +43,7 @@ test-front:
 	npm test
 
 js-audit-view:
-	npm audit
+	docker exec -t $(container_name) bash -c 'cd /home/user/frontend && npm audit'
 
 js-audit-fix:
-	npm audit fix
+	docker exec -t $(container_name) bash -c 'cd /home/user/frontend && npm audit fix'

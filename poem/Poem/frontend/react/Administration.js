@@ -5,7 +5,7 @@ import {
   CardBody
 } from 'reactstrap';
 import { Icon } from './UIElements';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 
 export const CustomCardHeader = ({title}) => (

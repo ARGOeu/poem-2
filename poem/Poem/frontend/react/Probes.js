@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Backend } from './DataManager';
-import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router';
 import {
   BaseArgoView,
   NotifyOk,
