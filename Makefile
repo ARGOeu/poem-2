@@ -20,6 +20,21 @@ wheel-devel: clean
 	mv -f dist/*.whl .
 
 
+editable-install:
+	python -m pip install --config-settings \
+		editable_mode=strict -e .
+	poetry sync --with devel --no-root
+	rm -f MANIFEST
+	rm -rf dist
+	rm -rf **/*.pyc
+	rm -rf **/*.pyo
+	rm -rf **/*.pyo
+	rm -rf *.egg-info/
+	rm -rf **/*__pycache__*
+	rm -rf __pycache__
+	rm -rf *.whl
+
+
 clean:
 	rm -f MANIFEST
 	rm -rf dist build
