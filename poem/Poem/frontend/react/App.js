@@ -46,7 +46,7 @@ import {
   Route,
   Navigate,
   Outlet,
-} from "react-router-dom";
+} from "react-router";
 import { Container, Row, Col } from "reactstrap";
 import {
   NavigationBar,

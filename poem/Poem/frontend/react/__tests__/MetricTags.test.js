@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom"
 import React from "react"
-import { MemoryRouter, Routes, Route } from "react-router-dom"
+import { MemoryRouter, Routes, Route } from "react-router"
 import { QueryClient, QueryClientProvider, setLogger } from "react-query"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MetricTagsComponent, MetricTagsList } from "../MetricTags"

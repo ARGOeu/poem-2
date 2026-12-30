@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "react-query"
-import { Link, useLocation, useParams, useNavigate } from "react-router-dom"
+import { Link, useLocation, useParams, useNavigate } from "react-router"
 import { fetchMetricTags, fetchMetricTemplates, fetchUserDetails } from "./QueryFunctions"
 import {
   BaseArgoTable,

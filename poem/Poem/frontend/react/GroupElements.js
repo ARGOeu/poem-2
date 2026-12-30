@@ -10,7 +10,7 @@ import {
   SearchField,
   BaseArgoTable
 } from './UIElements';
-import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router';
 import {
   FormGroup,
   Row,

@@ -2,7 +2,7 @@ import React from "react";
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider, setLogger } from "react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { MemoryRouter, Routes, Route } from "react-router";
 import { ProbeCandidateChange, ProbeCandidateList } from "../ProbeCandidates";
 import { Backend } from "../DataManager";
 import selectEvent from "react-select-event";
