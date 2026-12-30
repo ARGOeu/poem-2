@@ -26,6 +26,7 @@ tblib = "*"
 discover = "*"
 factory-boy = "*"
 ipdb = "*"
+ruff = "*"
 
 [build-system]
 requires = ["setuptools"]
