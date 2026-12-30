@@ -49,16 +49,6 @@
       "publicPath": "http://localhost:3000/dd46c5e52c76e4542afe.png",
       "sourceFilename": "frontend/react/eosc.png"
     },
-    "main.368827716aeb2a84f110.hot-update.js": {
-      "name": "main.368827716aeb2a84f110.hot-update.js",
-      "path": "/home/user/frontend/dist/main.368827716aeb2a84f110.hot-update.js",
-      "publicPath": "http://localhost:3000/main.368827716aeb2a84f110.hot-update.js"
-    },
-    "main.368827716aeb2a84f110.hot-update.json": {
-      "name": "main.368827716aeb2a84f110.hot-update.json",
-      "path": "/home/user/frontend/dist/main.368827716aeb2a84f110.hot-update.json",
-      "publicPath": "http://localhost:3000/main.368827716aeb2a84f110.hot-update.json"
-    },
     "main.js": {
       "name": "main.js",
       "path": "/home/user/frontend/dist/main.js",

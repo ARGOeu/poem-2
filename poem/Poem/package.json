@@ -11,7 +11,9 @@
     "test": "jest --ci --reporters=default --reporters=jest-junit --coverage --coverageDirectory coverage"
   },
   "jest": {
-    "setupFiles": ["<rootDir>/frontend/react/jest.setup.js"],
+    "setupFiles": [
+      "<rootDir>/frontend/react/jest.setup.js"
+    ],
     "moduleNameMapper": {
       "\\.(jpg|ico|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/frontend/react/__mocks__/fileMock.js",
       "\\.(css|less)$": "<rootDir>/frontend/react/__mocks__/fileMock.js"
@@ -81,7 +83,7 @@
     "webpack": "^5.103.0",
     "webpack-bundle-tracker": "^3.2.3",
     "webpack-cli": "^6.0.1",
-    "webpack-dev-server": "^5.2.7",
+    "webpack-dev-server": "^6.4.1",
     "word-wrap": "^1.2.5",
     "yup": "^1.4.0"
   },
